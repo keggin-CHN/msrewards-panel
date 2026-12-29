@@ -1,0 +1,13 @@
+# Binary-release-only repository: no source code or local runtime data
+*.go
+go.mod
+go.sum
+public/
+*.syso
+*.exe
+.env*
+*.json
+*.log
+*.log.old
+*.har
+*.bak
