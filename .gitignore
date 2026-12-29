@@ -1,13 +1,11 @@
-# Binary-release-only repository: no source code or local runtime data
-*.go
-go.mod
-go.sum
-public/
-*.syso
+# Runtime data & build artifacts
 *.exe
+*.syso
 .env*
-*.json
+panel-config.json
+widget-pos.json
 *.log
 *.log.old
 *.har
 *.bak
+*.tmp-*

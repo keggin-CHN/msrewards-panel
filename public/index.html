@@ -1,0 +1,402 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="panel-token" content="__PANEL_TOKEN__" />
+  <title>Microsoft Rewards · 本地控制台</title>
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="page">
+    <!-- Masthead Header -->
+    <header class="masthead">
+      <div class="masthead-top">
+        <div class="brand">
+          <div class="section-label">
+            <span class="label-rule"></span>
+            <span>MICROSOFT REWARDS · LOCAL EDITION</span>
+          </div>
+          <div class="brand-title">Microsoft Rewards</div>
+        </div>
+        <div class="masthead-meta">
+          <span class="meta-text" id="side-updated">SYNCING</span>
+          <span class="meta-sep">/</span>
+          <span class="meta-text">127.0.0.1:18920</span>
+        </div>
+      </div>
+
+      <nav class="nav" id="main-nav" aria-label="主导航">
+        <button class="nav-link active" data-tab="overview">总览 · OVERVIEW</button>
+        <button class="nav-link" data-tab="logs">日志 · LOGS</button>
+        <button class="nav-link" data-tab="settings">配置 · SETTINGS</button>
+        <button class="nav-link" data-tab="auth">凭据 · AUTH &amp; CDP</button>
+        <button class="nav-link" data-tab="diag">诊断 · DIAGNOSTICS</button>
+      </nav>
+    </header>
+
+    <!-- Hairline Status Strip -->
+    <div class="status-strip" role="status" aria-live="polite">
+      <span class="status-item" id="st-state"><span class="mark"></span><span>加载中</span></span>
+      <span class="status-item" id="st-region">出口 · --</span>
+      <span class="status-item" id="st-proxifier">Proxifier · --</span>
+      <span class="status-item" id="st-cdp">CDP 9224 · --</span>
+      <span class="status-item status-right" id="next-run-text">下次运行 · --</span>
+    </div>
+
+    <main class="main">
+      <!-- 01 · 总览 -->
+      <section class="view active" id="view-overview">
+        <div class="hero">
+          <div class="hero-copy">
+            <div class="section-label">
+              <span class="label-rule"></span>
+              <span id="hero-kicker">DAILY LEDGER · BALANCE</span>
+            </div>
+            <h1 class="display-num" id="kpi-points">--</h1>
+            <p class="hero-lead" id="hero-lead">正在同步微软积分与本地调度状态…</p>
+            <div class="hero-actions">
+              <button class="btn-lockup" id="btn-run-now">立即运行 · RUN</button>
+              <button class="text-link" id="btn-stop">停止</button>
+              <button class="text-link" id="btn-self-check">自检</button>
+              <button class="text-link" id="btn-open-edge">打开 CDP 浏览器</button>
+            </div>
+          </div>
+
+          <div class="hero-visual">
+            <div class="chart-head">
+              <div class="section-label">
+                <span class="label-rule"></span>
+                <span>POINTS TREND · 积分走势</span>
+              </div>
+              <div class="range-links" id="series-range">
+                <button class="range-btn active" data-range="7d">7D</button>
+                <button class="range-btn" data-range="30d">30D</button>
+                <button class="range-btn" data-range="all">ALL</button>
+              </div>
+            </div>
+            <div class="chart-wrap" id="points-chart">
+              <div class="empty-hint">正在读取走势数据…</div>
+            </div>
+            <p class="chart-caption" id="chart-caption">依据每轮实测「初始积分」绘制</p>
+          </div>
+        </div>
+
+        <!-- Secondary Ledger Metrics -->
+        <div class="ledger-metrics">
+          <div class="metric-cell">
+            <div class="metric-label">TODAY · 今日入账</div>
+            <div class="metric-num" id="kpi-today">--</div>
+            <div class="metric-sub" id="kpi-today-runs">今日运行 -- 轮</div>
+          </div>
+          <div class="metric-cell">
+            <div class="metric-label">STREAK · 连续打卡</div>
+            <div class="metric-num" id="kpi-streak">--</div>
+            <div class="metric-sub" id="kpi-sign-sub">今日签到 --</div>
+          </div>
+          <div class="metric-cell">
+            <div class="metric-label">GOALS · 核心达标</div>
+            <div class="metric-num" id="kpi-goals">--</div>
+            <div class="metric-sub" id="kpi-dpl">部署 --</div>
+          </div>
+          <div class="metric-cell">
+            <div class="metric-label">LAST RUN · 最近轮次</div>
+            <div class="metric-num" id="kpi-last-dur">--</div>
+            <div class="metric-sub" id="kpi-last-sub">--</div>
+          </div>
+        </div>
+
+        <!-- Task Ledger (2-column hairline list) -->
+        <section class="editorial-section">
+          <div class="section-head">
+            <div class="section-label">
+              <span class="label-rule"></span>
+              <span>INDEX 01–09 · 今日任务清单</span>
+            </div>
+            <button class="text-link" id="btn-jump-latest-log">查看最近一轮完整日志</button>
+          </div>
+          <div class="task-list" id="task-grid">
+            <div class="empty-hint">正在加载任务状态…</div>
+          </div>
+        </section>
+
+        <!-- Latest Run Digest (Inverted Ink Band) -->
+        <section class="ink-band" id="latest-band">
+          <div class="ink-band-inner">
+            <div>
+              <div class="section-label inverted">
+                <span class="label-rule inverted"></span>
+                <span>DISPATCH · 最近轮次摘要</span>
+              </div>
+              <div class="band-title" id="latest-run-time">--</div>
+            </div>
+            <div class="band-grid" id="latest-run-body">
+              <div class="band-muted">等待数据…</div>
+            </div>
+          </div>
+        </section>
+      </section>
+
+      <!-- 02 · 日志与历史 -->
+      <section class="view" id="view-logs">
+        <div class="section-head">
+          <div class="section-label">
+            <span class="label-rule"></span>
+            <span>ARCHIVE · 运行历史与实时校样</span>
+          </div>
+          <div class="inline-controls">
+            <input type="date" id="log-date-filter" class="input-hairline" title="按日期筛选" />
+            <select id="log-level-filter" class="input-hairline">
+              <option value="all">全部级别</option>
+              <option value="ok">成功</option>
+              <option value="warn">警告</option>
+              <option value="err">错误</option>
+            </select>
+            <input type="search" id="log-query-filter" class="input-hairline" placeholder="筛选关键词…" />
+            <button class="text-link" id="btn-back-live" hidden>回到实时</button>
+            <button class="text-link" id="btn-download-log" hidden>下载本轮</button>
+            <label class="check-label"><input type="checkbox" id="log-autoscroll" checked /> 自动滚动</label>
+          </div>
+        </div>
+
+        <div class="logs-layout">
+          <div class="run-column">
+            <div class="col-label">RUNS · 轮次索引</div>
+            <div class="run-list" id="run-list">
+              <div class="empty-hint">加载中…</div>
+            </div>
+          </div>
+
+          <div class="terminal-column">
+            <div class="terminal-bar">
+              <span id="terminal-heading">LIVE STREAM · 实时日志</span>
+              <span class="sse-status" id="sse-badge">连接中</span>
+            </div>
+            <div class="terminal" id="log-terminal" role="log" aria-live="polite"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 03 · 任务与配置 -->
+      <section class="view" id="view-settings">
+        <div class="section-head">
+          <div class="section-label">
+            <span class="label-rule"></span>
+            <span>EDITION · 任务开关与调度配置</span>
+          </div>
+          <button class="btn-lockup btn-compact" id="btn-save-config">保存配置 · SAVE</button>
+        </div>
+
+        <div class="two-col">
+          <div class="col-block">
+            <h2 class="subheading">任务开关</h2>
+            <p class="block-lead">修改后原子写入 .env.local，下一轮自动生效。</p>
+            <div class="toggle-list" id="task-toggles"></div>
+          </div>
+
+          <div class="col-block">
+            <h2 class="subheading">安全与节奏</h2>
+            <p class="block-lead">防风控保护与运行频率控制。</p>
+            <div class="toggle-list" id="safety-toggles"></div>
+
+            <div class="form-stack">
+              <label class="field">
+                <span class="field-label">动作最小间隔（秒，30–180）</span>
+                <input type="number" id="cfg-span" min="30" max="180" class="input-line" />
+              </label>
+              <label class="field">
+                <span class="field-label">单轮最大预算（分钟，5–60）</span>
+                <input type="number" id="cfg-round" min="5" max="60" class="input-line" />
+              </label>
+              <label class="field">
+                <span class="field-label">热搜词源接口</span>
+                <select id="cfg-hot-api" class="input-line">
+                  <option value="offline">offline（内置词库，推荐）</option>
+                  <option value="hot.nntool.cc">hot.nntool.cc</option>
+                  <option value="hot.baiwumm.com">hot.baiwumm.com</option>
+                  <option value="hot.cnxiaobai.com">hot.cnxiaobai.com</option>
+                </select>
+              </label>
+            </div>
+
+            <div class="rule-block">
+              <div class="section-head compact">
+                <h2 class="subheading">计划任务调度</h2>
+                <button class="text-link" id="btn-toggle-schedule">--</button>
+              </div>
+              <p class="block-lead">MicrosoftRewardsLocal · 保留登录 90s 自动触发。</p>
+              <div class="interval-links" id="interval-chips">
+                <button class="range-btn" data-min="15">15M</button>
+                <button class="range-btn" data-min="30">30M</button>
+                <button class="range-btn" data-min="45">45M</button>
+                <button class="range-btn" data-min="60">60M</button>
+                <button class="range-btn" data-min="120">120M</button>
+              </div>
+              <div class="caption-line" id="sched-meta">--</div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 04 · 凭据与浏览器 -->
+      <section class="view" id="view-auth">
+        <div class="section-head">
+          <div class="section-label">
+            <span class="label-rule"></span>
+            <span>CREDENTIALS &amp; CDP · 凭据与浏览器</span>
+          </div>
+          <button class="text-link" id="btn-auth-selfcheck">验证 /earn 登录态</button>
+        </div>
+
+        <div class="two-col">
+          <div class="col-block">
+            <h2 class="subheading">凭据健康状态</h2>
+            <p class="block-lead">仅展示脱敏元信息，永不向页面返回明文凭据。</p>
+            <div id="secret-meta-box" class="kv-list">加载中…</div>
+
+            <div class="rule-block">
+              <h2 class="subheading">拖拽 .har 更新 MSR_COOKIE</h2>
+              <p class="block-lead">兼容 HTTP/2 多行 Cookie 合并；内存解析，不保存文件、不回显内容。</p>
+              <div class="dropzone" id="har-dropzone" role="button" tabindex="0">
+                <div class="dz-title">拖放 rewards.bing.com 导出的 .har 文件至此</div>
+                <div class="dz-sub">或点击选择本地文件（上限 30 MB）</div>
+                <input type="file" id="har-file-input" accept=".har,.json" hidden />
+              </div>
+              <div class="har-result" id="har-result" hidden></div>
+            </div>
+
+            <div class="rule-block">
+              <h2 class="subheading">手动更新（只写不读）</h2>
+              <p class="block-lead">留空字段保持原值不变；自动剥离多余前缀与引号。</p>
+              <label class="field">
+                <span class="field-label">MSR_REFRESH_TOKEN</span>
+                <textarea id="input-rt" class="input-line textarea" rows="2" placeholder="粘贴新 refresh_token"></textarea>
+              </label>
+              <label class="field">
+                <span class="field-label">MSR_COOKIE</span>
+                <textarea id="input-cookie" class="input-line textarea" rows="3" placeholder="粘贴完整 Cookie 字符串"></textarea>
+              </label>
+              <div class="row-end">
+                <button class="btn-lockup btn-compact" id="btn-save-secrets">原子写入 · UPDATE</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="col-block">
+            <div class="section-head compact">
+              <h2 class="subheading">自定义浏览器 CDP 设置</h2>
+              <button class="text-link" id="btn-auth-open-edge">打开 / 激活</button>
+            </div>
+            <p class="block-lead">用于真实点击带锁活动卡、月度计划及待领积分同源交卷。</p>
+            <div id="cdp-detail-box" class="kv-list">检测中…</div>
+
+            <div class="rule-block">
+              <div class="cdp-presets-wrap">
+                <span class="field-label">已检测浏览器：</span>
+                <div class="preset-row" id="cdp-presets"></div>
+              </div>
+              <label class="field">
+                <span class="field-label">可执行文件路径（.exe） <em class="path-badge" id="cdp-path-badge"></em></span>
+                <input type="text" id="cdp-browser-path" class="input-line mono-input" placeholder="C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe" />
+              </label>
+              <label class="field">
+                <span class="field-label">用户数据目录（--user-data-dir）</span>
+                <input type="text" id="cdp-user-data" class="input-line mono-input" placeholder="%LOCALAPPDATA%\Microsoft\Edge\CDPUserData" />
+              </label>
+              <div class="two-mini">
+                <label class="field">
+                  <span class="field-label">CDP 端口（仅本机）</span>
+                  <input type="number" id="cdp-port" class="input-line" min="1024" max="65535" />
+                </label>
+                <label class="field">
+                  <span class="field-label">启动页 URL</span>
+                  <input type="text" id="cdp-start-url" class="input-line" placeholder="https://rewards.bing.com/earn" />
+                </label>
+              </div>
+              <label class="field">
+                <span class="field-label">附加启动参数（可选）</span>
+                <input type="text" id="cdp-extra-args" class="input-line mono-input" placeholder='例如 --profile-directory="Profile 2"' />
+              </label>
+              <div class="row-end">
+                <button class="btn-lockup btn-compact" id="btn-save-cdp-cfg">保存并同步快捷方式</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="rule-block" id="selfcheck-output-card" hidden>
+          <div class="section-head compact">
+            <h2 class="subheading">自检输出</h2>
+            <button class="text-link" id="btn-close-selfcheck">关闭</button>
+          </div>
+          <pre class="pre-out" id="selfcheck-output"></pre>
+        </div>
+      </section>
+
+      <!-- 05 · 网络诊断 -->
+      <section class="view" id="view-diag">
+        <div class="section-head">
+          <div class="section-label">
+            <span class="label-rule"></span>
+            <span>DIAGNOSTICS · 出口地区与延迟探测</span>
+          </div>
+          <div class="inline-controls">
+            <button class="text-link" id="btn-export-diag">导出脱敏报告</button>
+            <button class="btn-lockup btn-compact" id="btn-run-diag">开始探测 · PROBE</button>
+          </div>
+        </div>
+
+        <div class="col-label">FIVE-WAY REGION CHECK · 五路出口地区（应全为 CN）</div>
+        <div class="probe-list" id="region-probes">
+          <div class="empty-hint">点击「开始探测」执行实时检测。</div>
+        </div>
+
+        <div class="rule-block">
+          <div class="col-label">IPV4 VS IPV6 LATENCY · 直连延迟对比</div>
+          <div class="latency-list" id="latency-probes">
+            <div class="empty-hint">点击「开始探测」执行实时检测。</div>
+          </div>
+        </div>
+
+        <div class="rule-block">
+          <div class="section-head compact">
+            <h2 class="subheading">Proxifier 分流规则检查</h2>
+            <button class="text-link" id="btn-refresh-health">刷新状态</button>
+          </div>
+          <div id="proxifier-box" class="kv-list">加载中…</div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Editorial Footer -->
+    <footer class="footer">
+      <span>MICROSOFT REWARDS · LOCAL CONSOLE</span>
+      <span>PAPER #F9F8F6 · INK #1C1C1C · ZERO TELEMETRY</span>
+    </footer>
+  </div>
+
+  <!-- Slide-over Task Detail Drawer -->
+  <div class="drawer-backdrop" id="task-drawer-backdrop" hidden></div>
+  <aside class="drawer" id="task-drawer" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="drawer-title">
+    <div class="drawer-head">
+      <div>
+        <div class="section-label">
+          <span class="label-rule"></span>
+          <span id="drawer-status-label">TASK BRIEF</span>
+        </div>
+        <h2 class="heading-drawer" id="drawer-title">任务详情</h2>
+        <p class="drawer-sub" id="drawer-subtitle">--</p>
+      </div>
+      <button class="text-link" id="drawer-close">关闭 · ESC</button>
+    </div>
+    <div class="drawer-body" id="drawer-body">
+      <div class="empty-hint">加载中…</div>
+    </div>
+    <div class="drawer-foot" id="drawer-foot"></div>
+  </aside>
+
+  <div class="toast-wrap" id="toast-wrap" role="status" aria-live="polite"></div>
+  <script type="module" src="/app.js"></script>
+</body>
+</html>
