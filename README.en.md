@@ -13,7 +13,7 @@ A lightweight, zero-dependency Go + native HTML/CSS/SVG Windows local dashboard,
 - **Configuration & Scheduling**: Toggle `MSR_TASK_*`, rhythm/safety flags, and Windows Scheduled Task intervals (`15 / 30 / 45 / 60 / 120` min)
 - **Credentials & CDP Browser**: Masked secret health check, write-only credential updates, in-memory `.har` drag-and-drop `MSR_COOKIE` importer (supports HTTP/2 multi-header cookie merging), and custom Chromium/Edge CDP path/port settings
 - **Network Diagnostics**: 5-way exit region check and IPv4 vs IPv6 latency comparison
-- **Desktop Floating Widget & Tray Icon**: Always-on-top draggable Win32 mini badge showing live points; click to open the console in your default browser
+- **Desktop Floating Widget & Tray Icon**: Always-on-top draggable Win32 mini badge showing live points; click to open the console, or right-click **Exit All** to stop active runs, pause the scheduled task, gracefully close the dedicated CDP browser, and exit (automatically resumes the scheduled task on next launch)
 
 ## Download & Usage
 

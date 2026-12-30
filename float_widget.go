@@ -22,6 +22,7 @@ const (
 	wmPaint         = 0x000F
 	wmCommand       = 0x0111
 	wmLButtonDown   = 0x0201
+	wmClose         = 0x0010
 	wmLButtonUp     = 0x0202
 	wmMouseMove     = 0x0200
 	wmRButtonUp     = 0x0205
@@ -173,9 +174,10 @@ type notifyIconDataW struct {
 }
 
 type widgetPrefs struct {
-	X      *int `json:"x,omitempty"`
-	Y      *int `json:"y,omitempty"`
-	Hidden bool `json:"hidden,omitempty"`
+	X            *int `json:"x,omitempty"`
+	Y            *int `json:"y,omitempty"`
+	Hidden       bool `json:"hidden,omitempty"`
+	PausedByExit bool `json:"pausedByExit,omitempty"`
 }
 
 type widgetState struct {
@@ -193,6 +195,7 @@ type widgetState struct {
 	url     string
 
 	dragging   bool
+	exiting    bool
 	dragMoved  bool
 	dragStartX int32
 	dragStartY int32
@@ -323,7 +326,7 @@ func (ws *widgetState) showContextMenu() {
 	_, _, _ = procAppendMenuW.Call(hMenu, mfSeparator, 0, 0)
 	_, _, _ = procAppendMenuW.Call(hMenu, mfString, menuToggleShow, uintptr(unsafe.Pointer(u16(toggleLabel))))
 	_, _, _ = procAppendMenuW.Call(hMenu, mfSeparator, 0, 0)
-	_, _, _ = procAppendMenuW.Call(hMenu, mfString, menuExit, uintptr(unsafe.Pointer(u16("退出面板"))))
+	_, _, _ = procAppendMenuW.Call(hMenu, mfString, menuExit, uintptr(unsafe.Pointer(u16("全部退出"))))
 
 	var pt point
 	_, _, _ = procGetCursorPos.Call(uintptr(unsafe.Pointer(&pt)))
@@ -489,8 +492,21 @@ func widgetWndProc(hwnd syscall.Handle, msg uint32, wParam, lParam uintptr) uint
 					_, _, _ = procShowWindow.Call(uintptr(hwnd), swShow)
 				}
 			case menuExit:
+				if ws.exiting {
+					return 0
+				}
+				ws.exiting = true
 				ws.removeTray()
-				_, _, _ = procDestroyWindow.Call(uintptr(hwnd))
+				_, _, _ = procShowWindow.Call(uintptr(hwnd), swHide)
+				go func() {
+					paused := actionExitAll(ws.app.baseDir)
+					ws.mu.Lock()
+					ws.prefs.PausedByExit = paused
+					p := ws.prefs
+					ws.mu.Unlock()
+					saveWidgetPrefs(ws.app.baseDir, p)
+					_, _, _ = procPostMessageW.Call(uintptr(hwnd), wmClose, 0, 0)
+				}()
 			}
 		}
 		return 0
@@ -604,6 +620,19 @@ func runWidgetLoop(app *App, urlStr string) {
 	}
 	ws.addTray()
 	defer ws.removeTray()
+
+	// Resume scheduled task if the previous full exit paused it (preserves manual pauses)
+	if ws.prefs.PausedByExit {
+		go func() {
+			ws.mu.Lock()
+			ws.prefs.PausedByExit = false
+			p := ws.prefs
+			ws.mu.Unlock()
+			saveWidgetPrefs(ws.app.baseDir, p)
+			_ = actionToggleSchedule(true)
+			ws.refreshData()
+		}()
+	}
 
 	// Periodically refresh points readout & running status stripe
 	go func() {

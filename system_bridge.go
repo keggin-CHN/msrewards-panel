@@ -1,9 +1,12 @@
 package main
 
 import (
+	"bufio"
 	"bytes"
 	"context"
+	"crypto/rand"
 	"crypto/tls"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -420,6 +423,96 @@ func actionOpenCDPEdge(baseDir string) (string, error) {
 		return "", fmt.Errorf("启动失败，返回码: %s", strings.TrimSpace(out))
 	}
 	return fmt.Sprintf("已启动 %s（127.0.0.1:%d）", filepath.Base(cfg.BrowserPath), cfg.Port), nil
+}
+
+func actionCloseCDPBrowser(baseDir string) {
+	cfg := loadCDPConfig(baseDir)
+	client := &http.Client{Timeout: 1500 * time.Millisecond}
+	wsURL := ""
+	if resp, err := client.Get(fmt.Sprintf("http://127.0.0.1:%d/json/version", cfg.Port)); err == nil {
+		var ver struct {
+			WS string `json:"webSocketDebuggerUrl"`
+		}
+		_ = json.NewDecoder(resp.Body).Decode(&ver)
+		_ = resp.Body.Close()
+		wsURL = ver.WS
+	}
+	if wsURL != "" {
+		if u, err := url.Parse(wsURL); err == nil && (u.Hostname() == "127.0.0.1" || u.Hostname() == "localhost") {
+			if conn, err := net.DialTimeout("tcp", u.Host, 1200*time.Millisecond); err == nil {
+				_ = conn.SetDeadline(time.Now().Add(2 * time.Second))
+				var keyBytes [16]byte
+				_, _ = rand.Read(keyBytes[:])
+				key := base64.StdEncoding.EncodeToString(keyBytes[:])
+				req := fmt.Sprintf("GET %s HTTP/1.1\r\nHost: %s\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: %s\r\nSec-WebSocket-Version: 13\r\n\r\n", u.RequestURI(), u.Host, key)
+				if _, err := conn.Write([]byte(req)); err == nil {
+					br := bufio.NewReader(conn)
+					statusLine, _ := br.ReadString('\n')
+					if strings.Contains(statusLine, "101") {
+						for {
+							ln, err := br.ReadString('\n')
+							if err != nil || ln == "\r\n" || ln == "\n" {
+								break
+							}
+						}
+						payload := []byte(`{"id":1,"method":"Browser.close"}`)
+						var mask [4]byte
+						_, _ = rand.Read(mask[:])
+						frame := make([]byte, 0, 2+4+len(payload))
+						frame = append(frame, 0x81, byte(0x80|len(payload)))
+						frame = append(frame, mask[:]...)
+						for i, b := range payload {
+							frame = append(frame, b^mask[i%4])
+						}
+						_, _ = conn.Write(frame)
+						var ack [128]byte
+						_, _ = br.Read(ack[:])
+					}
+				}
+				_ = conn.Close()
+			}
+		}
+		// Give graceful Browser.close a brief window to finish flushing cookies
+		for i := 0; i < 6; i++ {
+			time.Sleep(250 * time.Millisecond)
+			if r, err := client.Get(fmt.Sprintf("http://127.0.0.1:%d/json/version", cfg.Port)); err != nil {
+				return
+			} else {
+				_ = r.Body.Close()
+			}
+		}
+	}
+	// Scoped fallback: only target processes matching BOTH this CDP port AND user-data-dir
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	ps := `
+$portArg = "--remote-debugging-port=" + $env:MSR_CDP_PORT
+$dirVal = $env:MSR_CDP_DIR.ToLower()
+Get-CimInstance Win32_Process | Where-Object {
+  $_.CommandLine -and $_.CommandLine.Contains($portArg) -and $_.CommandLine.ToLower().Contains($dirVal)
+} | ForEach-Object {
+  $proc = Get-Process -Id $_.ProcessId -ErrorAction SilentlyContinue
+  if ($proc) {
+    [void]$proc.CloseMainWindow()
+  }
+}
+`
+	cmd := exec.CommandContext(ctx, "powershell.exe", "-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden", "-Command", ps)
+	cmd.SysProcAttr = &syscall.SysProcAttr{CreationFlags: createNoWindow}
+	cmd.Env = append(os.Environ(), fmt.Sprintf("MSR_CDP_PORT=%d", cfg.Port), "MSR_CDP_DIR="+cfg.UserDataDir)
+	_ = cmd.Run()
+}
+
+func actionExitAll(baseDir string) bool {
+	ts := probeTask()
+	pausedByExit := ts.Exists && !strings.EqualFold(ts.State, "Disabled")
+	_ = actionStop(baseDir)
+	if pausedByExit {
+		_ = actionToggleSchedule(false)
+	}
+	actionCloseCDPBrowser(baseDir)
+	invalidateHealthCache()
+	return pausedByExit
 }
 
 func actionSelfCheck(baseDir string) (string, error) {
