@@ -410,8 +410,8 @@ func buildTaskDetail(baseDir, key string) (TaskDetailResponse, bool) {
 			"searchGap":  state.Data["Config.searchGap"],
 		}
 		resp.Timeline = collectTimeline(func(s string) bool {
-			return strings.Contains(s, "搜索配额") || strings.Contains(s, "搜索未满") || strings.Contains(s, "记账核对") || strings.Contains(s, "[PC]")
-		}, 26)
+			return strings.Contains(s, "搜索配额") || strings.Contains(s, "搜索未满") || strings.Contains(s, "搜索任务完成") || strings.Contains(s, "记账成功") || strings.Contains(s, "本次未记账") || strings.Contains(s, "判定被限流") || strings.Contains(s, "记账核对") || strings.Contains(s, "[PC]")
+		}, 40)
 		for _, r := range runs {
 			if r.Date == today && r.SearchDone >= resp.Done {
 				resp.Done, resp.Max = r.SearchDone, r.SearchMax

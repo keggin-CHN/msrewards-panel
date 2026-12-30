@@ -105,7 +105,8 @@ var (
 	reStreak       = regexp.MustCompile(`(?:每日连续打卡[：:]\s*|连签\s*)(\d+)\s*天`)
 	reReadProg     = regexp.MustCompile(`(?:阅读进度查询:|阅读进度:|阅读 · [^\d]*)\s*(\d+)/(\d+)`)
 	reReadPair     = regexp.MustCompile(`阅读文章\s+\d+/\d+[^\d]*（(\d+)/(\d+)）`)
-	reSearchProg   = regexp.MustCompile(`(?:搜索配额:\s*PC|搜索未满\s*PC:|PC 搜索 · [^\d]*)\s*(\d+)/(\d+)`)
+	reSearchProg   = regexp.MustCompile(`(?:搜索配额:\s*PC|搜索未满\s*PC:|PC 搜索 · [^\d]*|搜索任务完成！PC:\s*)\s*(\d+)/(\d+)`)
+	reSearchCredit = regexp.MustCompile(`(?:记账成功\s*\+\d+（|本次未记账（|判定被限流，本轮收手（已记\s*)(\d+)/(\d+)`)
 	reEdgeStep     = regexp.MustCompile(`Edge 浏览连签[：:]\s*第\s*(\d+)/(\d+)\s*次上报`)
 	reEdgeSummary  = regexp.MustCompile(`Edge 浏览连签\s*·\s*(?:✅|⏳)?\s*(\d+)/(\d+)`)
 	reMonthlyLine  = regexp.MustCompile(`月度计划 ·\s*(?:⏳|✅|⏭️)?\s*(.+)`)
@@ -316,6 +317,16 @@ func parseRunsFromFile(path string) ([]RunRecord, error) {
 			d, _ := strconv.Atoi(m[1])
 			mx, _ := strconv.Atoi(m[2])
 			if mx > 0 {
+				cur.SearchDone, cur.SearchMax = d, mx
+				if d >= mx {
+					cur.SearchOK = true
+				}
+			}
+		}
+		if m := reSearchCredit.FindStringSubmatch(line); m != nil {
+			d, _ := strconv.Atoi(m[1])
+			mx, _ := strconv.Atoi(m[2])
+			if mx > 0 && d >= cur.SearchDone {
 				cur.SearchDone, cur.SearchMax = d, mx
 				if d >= mx {
 					cur.SearchOK = true
