@@ -124,8 +124,12 @@ func buildTaskDetail(baseDir, key string) (TaskDetailResponse, bool) {
 		hasNextErr := false
 		hasHttp500 := false
 		cardName := ""
+		hasDesktopSuccess := false
 		reCard := regexp.MustCompile(`\[已解锁\]\s*(.+)$`)
 		for _, ev := range resp.Timeline {
+			if strings.Contains(ev.Text, "桌面专属任务完成：") || strings.Contains(ev.Text, "今日已解锁的都处理完了") || strings.Contains(ev.Text, "桌面专属任务 · ✅") {
+				hasDesktopSuccess = true
+			}
 			if m := reCard.FindStringSubmatch(ev.Text); m != nil && cardName == "" {
 				cardName = strings.TrimSpace(m[1])
 			}
@@ -152,6 +156,15 @@ func buildTaskDetail(baseDir, key string) (TaskDetailResponse, bool) {
 		}
 		if !resp.Enabled {
 			resp.Status = "disabled"
+		} else if hasDesktopSuccess {
+			resp.Status = "ok"
+			resp.Done = 1
+			resp.ProgressText = "今日已解锁任务已完成"
+			resp.RootCauses = append([]RootCause{{
+				Code: "DESKTOP_FIXED_COOKIE", Severity: "ok",
+				Title:  "已通过 XHR Cookie 修复并完成记账",
+				Detail: "修复 API._rawXhr() 漏注 QL_COOKIE_HEADER 后，「earn页+origin」形态已带登录态直接交卷成功并加分。",
+			}}, resp.RootCauses...)
 		} else {
 			resp.Status = "restricted"
 		}
@@ -224,8 +237,12 @@ func buildTaskDetail(baseDir, key string) (TaskDetailResponse, bool) {
 		hasUncertain := false
 		hasPageOK := false
 		claimedPts := 0
+		hasEmptyOK := false
 		reClaimed := regexp.MustCompile(`已自动领取\s*(\d+)\s*积分`)
 		for _, ev := range resp.Timeline {
+			if strings.Contains(ev.Text, "待领池为空") || strings.Contains(ev.Text, "✅ 无可领") {
+				hasEmptyOK = true
+			}
 			if m := reClaimed.FindStringSubmatch(ev.Text); m != nil {
 				hasPageOK = true
 				p, _ := strconv.Atoi(m[1])
@@ -279,6 +296,16 @@ func buildTaskDetail(baseDir, key string) (TaskDetailResponse, bool) {
 				Code: "CLAIM_FIXED_VIA_CDP", Severity: "ok",
 				Title:  fmt.Sprintf("已修复并成功领取 +%d 积分", claimedPts),
 				Detail: "放开 MSR_ENABLE_CDP=1 时走 [\"page\",\"xhr\"] 通道后，已成功经由 CDP 同源浏览器通道触发领取并记账。",
+			}}, resp.RootCauses...)
+		}
+		if !hasPageOK && hasEmptyOK {
+			resp.Status = "ok"
+			resp.Done = 1
+			resp.ProgressText = "无可领（待领池为空）"
+			resp.RootCauses = append([]RootCause{{
+				Code: "CLAIM_POOL_EMPTY", Severity: "ok",
+				Title:  "当前待领积分池为空（误报已修复）",
+				Detail: "修复 ClaimPoints 区分大小写匹配 \"pointClaim\" 后，不再误撞多语言字典 \"PointClaim\"。",
 			}}, resp.RootCauses...)
 		}
 		if len(resp.RootCauses) == 0 {
@@ -547,6 +574,85 @@ func buildTaskDetail(baseDir, key string) (TaskDetailResponse, bool) {
 			Detail: "若网页交卷返回 $Sreact.fragment，脚本会自动回退使用 DAPI 通道领取成功。",
 		})
 		resp.Suggestions = []string{"无需额外处理。"}
+
+	case "explore":
+		resp.Title = "在必应上浏览"
+		resp.Subtitle = "ExploreOnBing 激活 + 中文必应搜索（单卡 +10 分）"
+		resp.ConfigKey = "MSR_TASK_EXPLORE"
+		resp.Enabled = isEnabled(resp.ConfigKey)
+		resp.Max = 4
+		resp.RawState = state.Data["Config.exploreTriedAt"]
+		resp.Timeline = collectTimeline(func(s string) bool {
+			return strings.Contains(s, "在必应上浏览") || strings.Contains(s, "exploreonbing")
+		}, 60)
+		actOK, actTot, doneN, remN, lockN := 0, 0, 0, 0, 0
+		gotState := false
+		reCheck := regexp.MustCompile(`已完成\s*(\d+)/(\d+)（[^）]*激活受理\s*(\d+)/(\d+)[^）]*另有\s*(\d+)\s*张锁定）`)
+		reWait := regexp.MustCompile(`(\d+)\s*张已尝试待复查（已完成\s*(\d+)\s*张，锁定\s*(\d+)\s*张）`)
+		reDone := regexp.MustCompile(`已完成\s*(\d+)\s*张`)
+		for _, ev := range resp.Timeline {
+			if m := reCheck.FindStringSubmatch(ev.Text); m != nil {
+				if !gotState {
+					doneN, _ = strconv.Atoi(m[1])
+					tot, _ := strconv.Atoi(m[2])
+					remN = tot - doneN
+					lockN, _ = strconv.Atoi(m[5])
+					gotState = true
+				}
+				if actTot == 0 {
+					actOK, _ = strconv.Atoi(m[3])
+					actTot, _ = strconv.Atoi(m[4])
+				}
+			} else if !gotState {
+				if m := reWait.FindStringSubmatch(ev.Text); m != nil {
+					remN, _ = strconv.Atoi(m[1])
+					doneN, _ = strconv.Atoi(m[2])
+					lockN, _ = strconv.Atoi(m[3])
+					gotState = true
+				} else if m := reDone.FindStringSubmatch(ev.Text); m != nil && strings.Contains(ev.Text, "在必应上浏览：已完成") {
+					doneN, _ = strconv.Atoi(m[1])
+					remN = 0
+					gotState = true
+				}
+			}
+		}
+		if doneN+remN > 0 {
+			resp.Done = doneN
+			resp.Max = doneN + remN
+		}
+		if !resp.Enabled {
+			resp.Status = "disabled"
+			resp.ProgressText = "已关闭"
+		} else if resp.Max > 0 && resp.Done >= resp.Max {
+			resp.Status = "ok"
+			resp.ProgressText = fmt.Sprintf("已完成 %d/%d", resp.Done, resp.Max)
+		} else {
+			resp.Status = "in_progress"
+			resp.ProgressText = fmt.Sprintf("%d/%d（锁定 %d 张）", resp.Done, resp.Max, lockN)
+		}
+		if actTot > 0 && actOK == actTot {
+			resp.RootCauses = append(resp.RootCauses, RootCause{
+				Code: "EXPLORE_ACTIVATED", Severity: "ok",
+				Title:  fmt.Sprintf("已成功激活 %d/%d 张卡片", actOK, actTot),
+				Detail: "已通过修复后的 API._rawXhr()（带 Cookie）调用 reportActivity 激活并直搜 cn.bing.com；若页面暂未变已完成，可能在等待微软结算或需 90 分钟后复查。",
+			})
+		} else if actTot > 0 {
+			resp.RootCauses = append(resp.RootCauses, RootCause{
+				Code: "EXPLORE_PARTIAL", Severity: "warn",
+				Title:  fmt.Sprintf("仅激活受理 %d/%d 张", actOK, actTot),
+				Detail: "早先轮次因 _rawXhr() 缺 Cookie 返回了匿名错误帧，修复后下一轮将自动携带登录态激活。",
+			})
+		} else {
+			resp.RootCauses = append(resp.RootCauses, RootCause{
+				Code: "EXPLORE_PENDING", Severity: "info",
+				Title:  "ExploreOnBing 自动化已接入",
+				Detail: "脚本每轮会扫描 /earn 页面已解锁的 _exploreonbing_ 卡片，自动激活并直搜 cn.bing.com（未解锁卡片将在次日自动解锁处理）。",
+			})
+		}
+		resp.Suggestions = []string{
+			"已激活卡片通常有 90 分钟复查冷却；若想立刻核验，可打开 /earn 查看「在必应上浏览」卡片状态。",
+			"如无需自动处理该栏目，可通过下方开关关闭 MSR_TASK_EXPLORE。",
+		}
 
 	default:
 		return TaskDetailResponse{}, false

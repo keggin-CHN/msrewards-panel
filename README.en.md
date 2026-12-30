@@ -7,7 +7,7 @@ A lightweight, zero-dependency Go + native HTML/CSS/SVG Windows local dashboard,
 ## Features
 
 - **Minimal Local Console** (`http://127.0.0.1:18920`, loopback-only, zero external CDNs, embedded via `embed.FS`)
-- **Live Overview**: Balance, daily/yesterday delta, streak days, SVG trend line, and 9 interactive task cards
+- **Live Overview**: Balance, daily/yesterday delta, streak days, SVG trend line, and 10 interactive task cards (including `ExploreOnBing`)
 - **Task Detail Drawer**: Real log root-cause diagnostics, timeline links, and one-click task toggles
 - **Logs & Archive**: Run history table with date/level/keyword filters and real-time SSE log streaming
 - **Configuration & Scheduling**: Toggle `MSR_TASK_*`, rhythm/safety flags, and Windows Scheduled Task intervals (`15 / 30 / 45 / 60 / 120` min)

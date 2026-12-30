@@ -164,8 +164,10 @@ function renderOverview(data) {
     $('#latest-run-body').innerHTML = '<div class="band-muted">暂无运行记录。</div>';
   }
 
-  // 2-Column Editorial Task Index (all 9 clickable)
+  // 2-Column Editorial Task Index (all 10 clickable)
   const tk = data.tasks || {};
+  const desktopDone = tk.desktopOk ? 1 : 0;
+  const exploreMax = tk.exploreMax || 4;
   const cards = [
     { key: 'read', name: '每日阅读', done: tk.readDone || 0, max: tk.readMax || 30, ok: tk.readOk, detail: `App 通道阅读进度 ${tk.readDone || 0} / ${tk.readMax || 30} 积分` },
     { key: 'search', name: 'PC 搜索', done: tk.searchDone || 0, max: tk.searchMax || 120, ok: tk.searchOk, detail: `桌面端搜索配额 ${tk.searchDone || 0} / ${tk.searchMax || 120} 积分` },
@@ -173,8 +175,9 @@ function renderOverview(data) {
     { key: 'sign', name: '每日签到', done: tk.signOk ? 1 : 0, max: 1, ok: tk.signOk, detail: tk.signOk ? `App 静默签入已完成（+${tk.signPoint || 10} 分）` : '等待下一轮签入' },
     { key: 'dailyset', name: '每日活动', done: tk.dailySetOk ? 3 : (tk.dailySetDone || 0), max: 3, ok: tk.dailySetOk, detail: tk.dailySetOk ? 'Daily Set 三项任务已全部完成' : `已处理 ${tk.dailySetDone || 0} / 3 张卡片` },
     { key: 'promos', name: '活动卡片', done: tk.promosOk ? 1 : 0, max: 1, ok: tk.promosOk, detail: tk.promosOk ? 'DAPI 与 CDP 真实点击均已服务端确认' : '待扫描或存在等级门槛卡' },
+    { key: 'explore', name: '在必应上浏览', done: tk.exploreDone || 0, max: exploreMax, ok: tk.exploreOk, detail: stripEmoji(tk.exploreStatus) || `ExploreOnBing ${tk.exploreDone || 0} / ${exploreMax}` },
     { key: 'monthly', name: '月度计划', done: tk.monthlyDone || 0, max: tk.monthlyMax || 9, ok: tk.monthlyMax > 0 && tk.monthlyDone >= tk.monthlyMax, detail: stripEmoji(tk.monthlyStatus) || `${tk.monthlyDone || 0} / ${tk.monthlyMax || 9}（子项按天解锁）` },
-    { key: 'desktop', name: '桌面专属任务', done: 0, max: 1, ok: false, restricted: true, detail: stripEmoji(tk.desktopStatus) || '常需桌面客户端触发或发生超时' },
+    { key: 'desktop', name: '桌面专属任务', done: desktopDone, max: 1, ok: !!tk.desktopOk, restricted: !tk.desktopOk, detail: stripEmoji(tk.desktopStatus) || (tk.desktopOk ? '今日已解锁全部完成' : '待核验或需桌面通道触发') },
     { key: 'claim', name: '首页待领积分', done: tk.claimOk ? 1 : 0, max: 1, ok: tk.claimOk, restricted: !tk.claimOk, detail: stripEmoji(tk.claimStatus) || '点击查看源码与通道诊断原因' },
   ];
 
@@ -430,8 +433,9 @@ const TASK_DEFS = [
   ['MSR_TASK_PROMOS', '活动卡片', 'DAPI 领取 + CDP 真实点击带锁卡'],
   ['MSR_TASK_QUIZ', '测验答题', 'Daily Set 测验类卡片'],
   ['MSR_TASK_MONTHLY', '月度计划', '每月连环打卡（需 CDP 通道推进）'],
-  ['MSR_TASK_DESKTOPWEEKLY', '桌面专属任务', '常需桌面客户端触发，关闭可降噪'],
-  ['MSR_TASK_CLAIMPOINTS', '首页待领积分', '新版前端常缺领取 ID，关闭可降噪'],
+  ['MSR_TASK_EXPLORE', '在必应上浏览', 'ExploreOnBing 激活并直搜 cn.bing.com（单卡 +10 分）'],
+  ['MSR_TASK_DESKTOPWEEKLY', '桌面专属任务', '已修复 XHR Cookie 注入，走 earn 页 + origin 提交'],
+  ['MSR_TASK_CLAIMPOINTS', '首页待领积分', '已修复 pointClaim 大小写误判与 Cookie 注入'],
 ];
 const SAFETY_DEFS = [
   ['MSR_REGION_CHECK', '锁定国区出口保护', '检测到非大陆 IP / 代理节点立刻停手'],

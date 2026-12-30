@@ -42,7 +42,13 @@ type RunRecord struct {
 	PromosOK       bool     `json:"promosOk"`
 	PromosSummary  string   `json:"promosSummary"`
 	SignOK         bool     `json:"signOk"`
+	DesktopOK      bool     `json:"desktopOk"`
 	DesktopStatus  string   `json:"desktopStatus"`
+	ExploreDone    int      `json:"exploreDone"`
+	ExploreMax     int      `json:"exploreMax"`
+	ExploreLocked  int      `json:"exploreLocked"`
+	ExploreOK      bool     `json:"exploreOk"`
+	ExploreStatus  string   `json:"exploreStatus"`
 	ClaimStatus    string   `json:"claimStatus"`
 	ClaimOK        bool     `json:"claimOk"`
 	ClaimPoints    int      `json:"claimPoints"`
@@ -107,6 +113,10 @@ var (
 	reDailySetLine = regexp.MustCompile(`每日活动 ·\s*(✅|⏳)?\s*(\d+)?`)
 	rePromosDone   = regexp.MustCompile(`活动完成:\s*(\d+成功/\d+失败)`)
 	reDesktopLine  = regexp.MustCompile(`桌面专属任务 ·\s*(.+)`)
+	reDesktopDone  = regexp.MustCompile(`桌面应用每周专属任务[：:]\s*本次完成\s*(\d+)\s*张、失败\s*0\s*张，今日已解锁的都处理完了`)
+	reExploreCheck = regexp.MustCompile(`在必应上浏览完成检查[：:]\s*已完成\s*(\d+)/(\d+)（[^）]*激活受理\s*(\d+)/(\d+)[^）]*另有\s*(\d+)\s*张锁定）`)
+	reExploreWait  = regexp.MustCompile(`在必应上浏览[：:]\s*(\d+)\s*张已尝试待复查（已完成\s*(\d+)\s*张，锁定\s*(\d+)\s*张）`)
+	reExploreDone  = regexp.MustCompile(`在必应上浏览[：:]\s*已完成\s*(\d+)\s*张(?:（另有\s*(\d+)\s*张未解锁）)?`)
 	reClaimLine    = regexp.MustCompile(`领取积分 ·\s*(.+)`)
 	reClaimSuccess = regexp.MustCompile(`已自动领取\s*(\d+)\s*积分`)
 	reTodaySummary = regexp.MustCompile(`今日获取\s*\+?(\d+)\s*·\s*总积分\s*(\d+)`)
@@ -362,6 +372,45 @@ func parseRunsFromFile(path string) ([]RunRecord, error) {
 		}
 		if m := reDesktopLine.FindStringSubmatch(line); m != nil {
 			cur.DesktopStatus = strings.TrimSpace(m[1])
+			if strings.Contains(m[1], "✅") {
+				cur.DesktopOK = true
+			}
+		}
+		if reDesktopDone.MatchString(line) {
+			cur.DesktopOK = true
+			cur.DesktopStatus = "今日已解锁的都处理完了"
+		}
+		if m := reExploreCheck.FindStringSubmatch(line); m != nil {
+			d, _ := strconv.Atoi(m[1])
+			mx, _ := strconv.Atoi(m[2])
+			act, _ := strconv.Atoi(m[3])
+			actMx, _ := strconv.Atoi(m[4])
+			lk, _ := strconv.Atoi(m[5])
+			cur.ExploreDone, cur.ExploreMax, cur.ExploreLocked = d, mx, lk
+			if mx > 0 && d >= mx {
+				cur.ExploreOK = true
+				cur.ExploreStatus = "今日已解锁全部完成"
+			} else {
+				cur.ExploreStatus = "已激活 " + strconv.Itoa(act) + "/" + strconv.Itoa(actMx) + "（待入账，锁定 " + strconv.Itoa(lk) + "）"
+			}
+		}
+		if m := reExploreWait.FindStringSubmatch(line); m != nil {
+			todo, _ := strconv.Atoi(m[1])
+			d, _ := strconv.Atoi(m[2])
+			lk, _ := strconv.Atoi(m[3])
+			cur.ExploreDone, cur.ExploreMax, cur.ExploreLocked = d, d+todo, lk
+			cur.ExploreStatus = strconv.Itoa(todo) + " 张已激活待复查（锁定 " + strconv.Itoa(lk) + "）"
+		}
+		if m := reExploreDone.FindStringSubmatch(line); m != nil {
+			d, _ := strconv.Atoi(m[1])
+			lk, _ := strconv.Atoi(m[2])
+			cur.ExploreDone, cur.ExploreMax, cur.ExploreLocked = d, d, lk
+			cur.ExploreOK = true
+			if lk > 0 {
+				cur.ExploreStatus = "已完成 " + strconv.Itoa(d) + " 张（锁定 " + strconv.Itoa(lk) + "）"
+			} else {
+				cur.ExploreStatus = "已完成 " + strconv.Itoa(d) + " 张"
+			}
 		}
 		if m := reClaimLine.FindStringSubmatch(line); m != nil {
 			cur.ClaimStatus = strings.TrimSpace(m[1])

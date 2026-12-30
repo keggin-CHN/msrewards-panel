@@ -80,7 +80,9 @@ func (a *App) handleOverview(w http.ResponseWriter, r *http.Request) {
 	monthlyStatus := ""
 	dailySetDone := 0
 	signOK, readOK, searchOK, edgeOK, dailySetOK, promosOK := false, false, false, false, false, false
-	desktopStatus, claimStatus := "", ""
+	desktopOK, exploreOK := false, false
+	exploreDone, exploreMax, exploreLocked := 0, 4, 0
+	desktopStatus, exploreStatus, claimStatus := "", "", ""
 	claimOK, claimPoints := false, 0
 	goalsDone, goalsTotal := 0, 6
 	var regionOK *bool
@@ -131,6 +133,18 @@ func (a *App) handleOverview(w http.ResponseWriter, r *http.Request) {
 			}
 			if run.DesktopStatus != "" {
 				desktopStatus = run.DesktopStatus
+			}
+			if run.DesktopOK {
+				desktopOK = true
+			}
+			if run.ExploreMax > 0 {
+				exploreDone, exploreMax, exploreLocked = run.ExploreDone, run.ExploreMax, run.ExploreLocked
+			}
+			if run.ExploreStatus != "" {
+				exploreStatus = run.ExploreStatus
+			}
+			if run.ExploreOK {
+				exploreOK = true
 			}
 			if run.ClaimStatus != "" {
 				claimStatus = run.ClaimStatus
@@ -240,7 +254,13 @@ func (a *App) handleOverview(w http.ResponseWriter, r *http.Request) {
 			"monthlyDone":   monthlyDone,
 			"monthlyMax":    monthlyMax,
 			"monthlyStatus": monthlyStatus,
+			"desktopOk":     desktopOK,
 			"desktopStatus": desktopStatus,
+			"exploreDone":   exploreDone,
+			"exploreMax":    exploreMax,
+			"exploreLocked": exploreLocked,
+			"exploreOk":     exploreOK,
+			"exploreStatus": exploreStatus,
 			"claimStatus":   claimStatus,
 			"claimOk":       claimOK,
 			"claimPoints":   claimPoints,
