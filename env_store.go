@@ -7,6 +7,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 )
 
@@ -235,9 +236,9 @@ func validateConfigUpdates(raw map[string]string) (map[string]string, error) {
 				return nil, fmt.Errorf("%s 取值必须是 0 或 1", k)
 			}
 		case "int":
-			var n int
-			if _, err := fmt.Sscanf(v, "%d", &n); err != nil {
-				return nil, fmt.Errorf("%s 必须是数字", k)
+			n, err := strconv.Atoi(v)
+			if err != nil {
+				return nil, fmt.Errorf("%s 必须是整数", k)
 			}
 			if k == "MSR_SPAN" && (n < 30 || n > 180) {
 				return nil, errors.New("MSR_SPAN 必须在 30~180 秒之间")

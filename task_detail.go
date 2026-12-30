@@ -160,48 +160,70 @@ func buildTaskDetail(baseDir, key string) (TaskDetailResponse, bool) {
 			resp.Status = "ok"
 			resp.Done = 1
 			resp.ProgressText = "今日已解锁任务已完成"
-			resp.RootCauses = append([]RootCause{{
+			histCount := 0
+			if hasBusinessFalse {
+				histCount++
+			}
+			if hasCdpTimeout {
+				histCount++
+			}
+			if hasNextErr {
+				histCount++
+			}
+			if hasHttp500 {
+				histCount++
+			}
+			resp.RootCauses = []RootCause{{
 				Code: "DESKTOP_FIXED_COOKIE", Severity: "ok",
 				Title:  "已通过 XHR Cookie 修复并完成记账",
 				Detail: "修复 API._rawXhr() 漏注 QL_COOKIE_HEADER 后，「earn页+origin」形态已带登录态直接交卷成功并加分。",
-			}}, resp.RootCauses...)
+			}}
+			if histCount > 0 {
+				resp.RootCauses = append(resp.RootCauses, RootCause{
+					Code: "DESKTOP_HIST_RESOLVED", Severity: "info",
+					Title:  fmt.Sprintf("已折叠 %d 类修复前历史报错记录", histCount),
+					Detail: "下方时间线仍保留早先轮次的 1:false、CDP 超时或 $Sreact.fragment 记录仅供追溯；当前最新状态已完成。",
+				})
+			}
 		} else {
 			resp.Status = "restricted"
 		}
-		if hasBusinessFalse {
-			resp.RootCauses = append(resp.RootCauses, RootCause{
-				Code: "APP_UA_GATE", Severity: "err",
-				Title:  "该任务严格校验微软官方桌面奖励客户端（非网页/CDP 故障）",
-				Detail: "实测对比：普通 Edge 打开 Decw5_2026_punchcard 时，子项 1「立即安装」未锁，而周日~周六（含「园艺的艺术」）全部为 isLocked=true（奖励应用专享）；仅在携带 MSRewards/Desktop 客户端 UA 时才显示解锁。浏览器 Fetch 规范禁止 JS 改写 User-Agent，因此正常 CDP 浏览器提交后服务端返回 1:false。",
-			})
-		}
-		if hasAcceptedNoCredit {
-			resp.RootCauses = append(resp.RootCauses, RootCause{
-				Code: "ACCEPTED_NO_CREDIT", Severity: "warn",
-				Title:  "交卷已受理但服务端未加分",
-				Detail: "CDP 页面通道交卷返回受理成功，但二次回读积分与完成状态仍未推进（常见于任务要求真实打开桌面版 Bing 应用 / 微软奖励客户端完成搜索）。",
-			})
-		}
-		if hasCdpTimeout {
-			resp.RootCauses = append(resp.RootCauses, RootCause{
-				Code: "CDP_RUNTIME_TIMEOUT", Severity: "warn",
-				Title:  "CDP 页面求值超时（Runtime.evaluate 10s）",
-				Detail: "独立调试浏览器中的 /earn 标签页在后台可能被「效率模式 / 睡眠标签页」节流挂起，导致脚本等待 10 秒超时后退回到裸 xhr。",
-			})
-		}
-		if hasNextErr {
-			resp.RootCauses = append(resp.RootCauses, RootCause{
-				Code: "NEXTJS_ERROR_FRAME", Severity: "warn",
-				Title:  "退回裸 xhr 后被拒（$Sreact.fragment 错误帧）",
-				Detail: "CDP 失败或未受理后，脚本尝试用 Node 裸 XHR 发包（earn页/quest页），缺乏浏览器同源上下文与 Sec-Fetch 头，被微软 Next.js 拒绝并返回错误帧。",
-			})
-		}
-		if hasHttp500 {
-			resp.RootCauses = append(resp.RootCauses, RootCause{
-				Code: "HTTP_500_WAF", Severity: "warn",
-				Title:  "偶发 HTTP 500（风控/网关拦截）",
-				Detail: "短时间内用不同 Origin/UA 变体连续重试触发了服务端 500，不建议提高重试频率。",
-			})
+		if !hasDesktopSuccess {
+			if hasBusinessFalse {
+				resp.RootCauses = append(resp.RootCauses, RootCause{
+					Code: "APP_UA_GATE", Severity: "err",
+					Title:  "该任务严格校验微软官方桌面奖励客户端（非网页/CDP 故障）",
+					Detail: "实测对比：普通 Edge 打开 Decw5_2026_punchcard 时，子项 1「立即安装」未锁，而周日~周六（含「园艺的艺术」）全部为 isLocked=true（奖励应用专享）；仅在携带 MSRewards/Desktop 客户端 UA 时才显示解锁。浏览器 Fetch 规范禁止 JS 改写 User-Agent，因此正常 CDP 浏览器提交后服务端返回 1:false。",
+				})
+			}
+			if hasAcceptedNoCredit {
+				resp.RootCauses = append(resp.RootCauses, RootCause{
+					Code: "ACCEPTED_NO_CREDIT", Severity: "warn",
+					Title:  "交卷已受理但服务端未加分",
+					Detail: "CDP 页面通道交卷返回受理成功，但二次回读积分与完成状态仍未推进（常见于任务要求真实打开桌面版 Bing 应用 / 微软奖励客户端完成搜索）。",
+				})
+			}
+			if hasCdpTimeout {
+				resp.RootCauses = append(resp.RootCauses, RootCause{
+					Code: "CDP_RUNTIME_TIMEOUT", Severity: "warn",
+					Title:  "CDP 页面求值超时（Runtime.evaluate 10s）",
+					Detail: "独立调试浏览器中的 /earn 标签页在后台可能被「效率模式 / 睡眠标签页」节流挂起，导致脚本等待 10 秒超时后退回到裸 xhr。",
+				})
+			}
+			if hasNextErr {
+				resp.RootCauses = append(resp.RootCauses, RootCause{
+					Code: "NEXTJS_ERROR_FRAME", Severity: "warn",
+					Title:  "退回裸 xhr 后被拒（$Sreact.fragment 错误帧）",
+					Detail: "CDP 失败或未受理后，脚本尝试用 Node 裸 XHR 发包（earn页/quest页），缺乏浏览器同源上下文与 Sec-Fetch 头，被微软 Next.js 拒绝并返回错误帧。",
+				})
+			}
+			if hasHttp500 {
+				resp.RootCauses = append(resp.RootCauses, RootCause{
+					Code: "HTTP_500_WAF", Severity: "warn",
+					Title:  "偶发 HTTP 500（风控/网关拦截）",
+					Detail: "短时间内用不同 Origin/UA 变体连续重试触发了服务端 500，不建议提高重试频率。",
+				})
+			}
 		}
 		if len(resp.RootCauses) == 0 {
 			resp.RootCauses = append(resp.RootCauses, RootCause{
@@ -277,11 +299,11 @@ func buildTaskDetail(baseDir, key string) (TaskDetailResponse, bool) {
 				Detail: "ActionMap.ensure() 在当前部署分包中只提取到 2 个动作（reportActivity、submitEmailConsent），缺少领取动作 ID，只能回退使用旧版硬编码兜底哈希（00491296f1d6…）。若微软已替换该哈希，即使走 CDP 也会返回 false/错误帧。",
 			})
 		}
-		if hasUncertain {
+		if hasUncertain && !hasPageOK && !hasEmptyOK {
 			resp.RootCauses = append(resp.RootCauses, RootCause{
 				Code: "POOL_UNCERTAIN", Severity: "info",
 				Title:  "待领池金额解析不出（pool.uncertain）",
-				Detail: "仪表盘 HTML 里只匹配到 PointClaim 的文案字典（CategoryNames），没解析到具体待领金额，于是脚本按兜底策略强行发了一次领取请求——如果实际待领池本来就是 0 分，这里也会显示「未成功」。",
+				Detail: "早期版本正则未区分大小写，误撞了大写 \"PointClaim\" 文案字典；更新至区分大小写匹配 \"pointClaim\" 后已恢复正常。",
 			})
 		}
 		if hasPageOK {
@@ -292,21 +314,21 @@ func buildTaskDetail(baseDir, key string) (TaskDetailResponse, bool) {
 			} else {
 				resp.ProgressText = "已通过 CDP page 通道受理"
 			}
-			resp.RootCauses = append([]RootCause{{
+			resp.RootCauses = []RootCause{{
 				Code: "CLAIM_FIXED_VIA_CDP", Severity: "ok",
 				Title:  fmt.Sprintf("已修复并成功领取 +%d 积分", claimedPts),
-				Detail: "放开 MSR_ENABLE_CDP=1 时走 [\"page\",\"xhr\"] 通道后，已成功经由 CDP 同源浏览器通道触发领取并记账。",
-			}}, resp.RootCauses...)
+				Detail: "修复 CDP page 通道、区分大小写匹配 \"pointClaim\" 及 _rawXhr() Cookie 注入后，待领积分领取已恢复正常。",
+			}}
 		}
 		if !hasPageOK && hasEmptyOK {
 			resp.Status = "ok"
 			resp.Done = 1
 			resp.ProgressText = "无可领（待领池为空）"
-			resp.RootCauses = append([]RootCause{{
+			resp.RootCauses = []RootCause{{
 				Code: "CLAIM_POOL_EMPTY", Severity: "ok",
 				Title:  "当前待领积分池为空（误报已修复）",
 				Detail: "修复 ClaimPoints 区分大小写匹配 \"pointClaim\" 后，不再误撞多语言字典 \"PointClaim\"。",
-			}}, resp.RootCauses...)
+			}}
 		}
 		if len(resp.RootCauses) == 0 {
 			resp.RootCauses = append(resp.RootCauses, RootCause{
@@ -432,11 +454,11 @@ func buildTaskDetail(baseDir, key string) (TaskDetailResponse, bool) {
 		}
 		resp.ProgressText = fmt.Sprintf("%d/%d 积分", resp.Done, resp.Max)
 		resp.RootCauses = append(resp.RootCauses, RootCause{
-			Code: "SEARCH_DELAY_NOTE", Severity: func() string { if resp.Status == "ok" { return "ok" }; return "info" }(),
-			Title:  "微软搜索结算存在延迟（正常现象）",
-			Detail: "每轮中「记账核对连续失败 6 次 / 记账 0%」并不代表没记上——微软通常延迟到下一轮才会更新真实进度，脚本会自动跨轮补满。",
+			Code: "SEARCH_STATUS", Severity: func() string { if resp.Status == "ok" { return "ok" }; return "info" }(),
+			Title:  func() string { if resp.Status == "ok" { return "今日 PC 搜索已拿满" }; return "已直连 cn.bing.com 逐次核对进度" }(),
+			Detail: "已修复 state.host（www.bing.com 302 丢包）与 getPcQuota()（补 /earn pointsCounters 解析）；每 30 秒搜索后实时回读真实记账，连续 4 分钟未涨分自动早停。",
 		})
-		resp.Suggestions = []string{"保持 Proxifier 中 *.bing.com 直连，避免触发跨区风控。"}
+		resp.Suggestions = []string{"保持 Proxifier 中 *.bing.com（含 cn.bing.com / www.bing.com / rewards.bing.com）直连，避免触发跨区中止。"}
 
 	case "read":
 		resp.Title = "每日阅读"

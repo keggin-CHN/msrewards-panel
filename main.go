@@ -172,21 +172,17 @@ func (a *App) handleOverview(w http.ResponseWriter, r *http.Request) {
 		streakDays = latest.StreakDays
 	}
 
-	// Enrich from state.json for today
+	// Enrich from state.json for today; prefer live Config.edge over max(run.EdgeDone)
+	// because EdgeStreak resets to 0/6 when retrying an unconfirmed cycle.
 	todayInt, _ := strconv.Atoi(time.Now().Format("20060102"))
 	if edgeObj, ok := state.Data["Config.edge"].(map[string]any); ok {
 		if int(toFloat(edgeObj["date"])) == todayInt {
-			c := int(toFloat(edgeObj["count"]))
-			tot := int(toFloat(edgeObj["total"]))
-			if c > edgeDone {
-				edgeDone = c
-			}
-			if tot > 0 {
+			edgeDone = int(toFloat(edgeObj["count"]))
+			if tot := int(toFloat(edgeObj["total"])); tot > 0 {
 				edgeMax = tot
 			}
-			if edgeDone >= edgeMax && edgeMax > 0 {
-				edgeOK = true
-			}
+			comp, _ := edgeObj["complete"].(bool)
+			edgeOK = comp || (edgeMax > 0 && edgeDone >= edgeMax)
 		}
 	}
 	if msObj, ok := state.Data["Config.monthlyState"].(map[string]any); ok {
